@@ -1,0 +1,13 @@
+# repomix 自身产物：避免递归打包
+repomix-output.*
+
+# 大体积测试快照、AI 技能数据与文档归档
+/__fixtures__/
+/.zcode/
+/docs/
+/openspec/
+
+# 测试文件
+/__tests__/
+**/*.spec.*
+**/*.test.*
