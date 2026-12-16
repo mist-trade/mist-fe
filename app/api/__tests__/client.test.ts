@@ -4,7 +4,6 @@ import {
   MistApiContractError,
   MistApiError,
   collectKLines,
-  createStrategyBacktest,
   createStrategyDefinition,
   disableStrategyDefinition,
   enableStrategyDefinition,
@@ -17,10 +16,6 @@ import {
   fetchMergeK,
   fetchSecurities,
   fetchStrategyAlertEvents,
-  fetchStrategyBacktestRun,
-  listStrategyBacktestRuns,
-  fetchStrategyBacktestSignals,
-  listStrategyBacktestTrades,
 
   fetchStrategySignals,
   getAnalysisApiBase,
@@ -177,12 +172,12 @@ describe("Mist frontend API client", () => {
           {
             success: false,
             statusCode: 200,
-            code: "BACKTEST_QUEUE_FULL",
-            message: "queue full",
+            code: "STRATEGY_QUOTA_EXCEEDED",
+            message: "quota exceeded",
             data: { capacity: 100 },
             timestamp: "2026-08-03T00:00:00.000Z",
             requestId: "http-biz",
-            path: "/v1/strategy-backtests",
+            path: "/v1/strategies",
           },
           200,
           undefined
@@ -467,25 +462,17 @@ describe("Mist frontend API client", () => {
       (global.fetch as jest.Mock).mockResolvedValue(
         errorEnvelope({
           status: 200,
-          code: "BACKTEST_QUEUE_FULL",
-          message: "queue full",
+          code: "STRATEGY_QUOTA_EXCEEDED",
+          message: "quota exceeded",
           data: { capacity: 100 },
         })
       );
 
-      await expect(
-        createStrategyBacktest({
-          strategyVersionId: 1,
-          targetUniverse: [],
-          period: 1440,
-          startDate: "2026-01-01",
-          endDate: "2026-06-30",
-        })
-      ).rejects.toMatchObject({
+      await expect(listStrategies()).rejects.toMatchObject({
         name: "MistApiError",
-        code: "BACKTEST_QUEUE_FULL",
+        code: "STRATEGY_QUOTA_EXCEEDED",
         httpStatus: 200,
-        message: "queue full",
+        message: "quota exceeded",
       });
     });
 
@@ -939,7 +926,7 @@ describe("Mist frontend API client", () => {
     }
   });
 
-  it("calls signal, alert, and backtest endpoints through Mist v1 paths", async () => {
+  it("calls signal and alert endpoints through Mist v1 paths", async () => {
     (global.fetch as jest.Mock).mockResolvedValue(successEnvelope([]));
 
     await fetchStrategySignals({
@@ -949,20 +936,6 @@ describe("Mist frontend API client", () => {
       source: "tdx",
     });
     await fetchStrategyAlertEvents({ status: "pending", strategySignalId: 8 });
-    await createStrategyBacktest({
-      strategyVersionId: 5,
-      targetUniverse: ["000001"],
-      period: 1440,
-      startDate: "2026-01-01",
-      endDate: "2026-06-30",
-    });
-    await fetchStrategyBacktestRun(11);
-    await fetchStrategyBacktestSignals(11);
-    await listStrategyBacktestTrades(11, {
-      limit: 20,
-      offset: 0,
-      securityCode: "600519",
-    });
 
     expect(global.fetch).toHaveBeenNthCalledWith(
       1,
@@ -974,41 +947,7 @@ describe("Mist frontend API client", () => {
       "/api/mist/v1/strategy-alert-events?status=pending&strategySignalId=8",
       expect.objectContaining({ method: "GET" })
     );
-    expect(global.fetch).toHaveBeenNthCalledWith(
-      3,
-      "/api/mist/v1/strategy-backtests",
-      expect.objectContaining({ method: "POST" })
-    );
-    expect(global.fetch).toHaveBeenNthCalledWith(
-      4,
-      "/api/mist/v1/strategy-backtests/11",
-      expect.objectContaining({ method: "GET" })
-    );
-    expect(global.fetch).toHaveBeenNthCalledWith(
-      5,
-      "/api/mist/v1/strategy-backtests/11/signals",
-      expect.objectContaining({ method: "GET" })
-    );
-    expect(global.fetch).toHaveBeenNthCalledWith(
-      6,
-      "/api/mist/v1/strategy-backtests/11/trades?limit=20&offset=0&securityCode=600519",
-      expect.objectContaining({ method: "GET" })
-    );
   });
-
-  it("queries strategy backtest runs list with optional parameters", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(
-      successEnvelope([{ id: 1, strategyDefinitionId: 5 }])
-    );
-
-    const result = await listStrategyBacktestRuns({ strategyDefinitionId: 5, limit: 10 });
-    expect(result).toEqual([{ id: 1, strategyDefinitionId: 5 }]);
-    expect(global.fetch).toHaveBeenCalledWith(
-      "/api/mist/v1/strategy-backtests?strategyDefinitionId=5&limit=10",
-      expect.objectContaining({ method: "GET" })
-    );
-  });
-
 
   it("does not expose the retired manual live-scan client", () => {
     const clientSource = readFileSync(join(process.cwd(), "app/api/client.ts"), "utf8");
@@ -1024,13 +963,6 @@ describe("Mist frontend API client", () => {
 
     await listStrategies();
     await fetchStrategyAlertEvents();
-    await createStrategyBacktest({
-      strategyVersionId: 5,
-      targetUniverse: ["000001"],
-      period: 1440,
-      startDate: "2026-01-01",
-      endDate: "2026-06-30",
-    });
 
     for (const [url] of (global.fetch as jest.Mock).mock.calls) {
       expect(url).toMatch(/^\/api\/mist\/v1\/(strategies|strategy-)/);

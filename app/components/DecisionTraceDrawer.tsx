@@ -1,9 +1,9 @@
 "use client";
 
-import type { StrategySignal, StrategyBacktestSignalResult } from "@/app/api/client";
+import type { StrategySignal } from "@/app/api/client";
 import { formatShanghaiDateTime } from "@/app/lib/time";
 
-export type TraceSignalInput = StrategySignal | StrategyBacktestSignalResult;
+export type TraceSignalInput = StrategySignal;
 
 export interface DecisionTraceDrawerProps {
   signal: TraceSignalInput | null;
@@ -18,15 +18,9 @@ export function DecisionTraceDrawer({
 }: DecisionTraceDrawerProps) {
   if (!signal) return null;
 
-  const securityCode =
-    "securityCode" in signal
-      ? signal.securityCode
-      : (signal as StrategySignal).security?.code ?? String(signal.securityId);
+  const securityCode = signal.security?.code ?? String(signal.securityId);
 
-  const securityName =
-    "security" in signal && (signal as StrategySignal).security?.name
-      ? (signal as StrategySignal).security?.name
-      : "";
+  const securityName = signal.security?.name ?? "";
 
   const signalTimeStr = formatShanghaiDateTime(signal.signalTime);
 

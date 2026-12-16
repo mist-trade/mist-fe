@@ -32,7 +32,6 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/k", label: "K线看盘", icon: "📈" },
   { href: "/chan", label: "双级别缠论", icon: "⚡" },
   { href: "/strategies", label: "策略工坊", icon: "🧠" },
-  { href: "/backtests", label: "回测复盘", icon: "🎯" },
   { href: "/fills", label: "买卖点复盘", icon: "📍" },
   { href: "/settings/realtime-subscriptions", label: "实时订阅", icon: "📡" },
 ];

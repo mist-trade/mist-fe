@@ -25,7 +25,6 @@ const TIMEOUT = Number.parseInt(
 export type DataSourceValue = "ef" | "tdx" | "qmt" | "vendor_a";
 export type StrategyStatus = "draft" | "enabled" | "disabled" | "archived";
 export type StrategyAlertStatus = "pending" | "delivered" | "failed";
-export type BacktestRunStatus = "pending" | "running" | "completed" | "failed";
 export type StrategySignalSource = "live" | "backtest";
 /**
  * Required signal kind declared by each immutable strategy version. A version
@@ -140,88 +139,6 @@ export interface StrategyAlertEvent {
   dedupeKey: string;
   deliveryResult?: Record<string, unknown> | null;
   createdAt?: string;
-}
-
-export interface StrategyBacktestRequest {
-  strategyVersionId: number;
-  targetUniverse: string[];
-  period: number;
-  startDate: string;
-  endDate: string;
-}
-
-export interface BacktestRunReceipt {
-  runId: number;
-  initialStatus: "PENDING" | string;
-}
-
-export interface BacktestSignalPageVo {
-  items: StrategyBacktestSignalResult[];
-  nextCursor?: string | null;
-}
-
-export interface StrategyBacktestRun {
-  id: number;
-  strategyDefinitionId: number;
-  strategyVersionId: number;
-  targetUniverse: string[];
-  period: number;
-  /** `canonical` for runs assembled from the splice policy; legacy runs keep a provider. */
-  source: DataSourceValue | "canonical";
-  startDate: string;
-  endDate: string;
-  status: BacktestRunStatus;
-  signalCount: number;
-  matchedSecurityCount: number;
-  startedAt?: string | null;
-  completedAt?: string | null;
-  errorMessage?: string | null;
-  navSeries?: readonly {
-    date: string;
-    totalEquity: number;
-    cash?: number;
-    marketValue?: number;
-  }[] | null;
-  benchmarkCode?: string | null;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface StrategyBacktestSignalResult {
-  id: number;
-  backtestRunId: number;
-  securityCode: string;
-  signalTime: string;
-  signalType?: string;
-  badgeText?: string;
-  decisionTrace?: Record<string, unknown> | null;
-  contextSnapshot: Record<string, unknown>;
-  ruleSnapshot: Record<string, unknown>;
-  createdAt?: string;
-}
-
-export interface StrategyBacktestTradeResult {
-  id: number;
-  backtestRunId: number;
-  securityId?: number | null;
-  securityCode: string;
-  entryTime: string;
-  exitTime: string;
-  holdingBars: number;
-  entryPrice: number;
-  exitPrice: number;
-  quantity: number;
-  realizedPnl: number;
-  returnRatio: number;
-  exitReason: string;
-  createdAt?: string;
-}
-
-export interface BacktestTradePageVo {
-  items: StrategyBacktestTradeResult[];
-  total: number;
-  limit: number;
-  offset: number;
 }
 
 export interface FactorPluginVo {
@@ -859,94 +776,8 @@ export const fetchStrategyAlertEvents = (query?: StrategyAlertEventQuery) =>
     { method: "GET" }
   );
 
-export interface ListStrategyBacktestRunsQuery {
-  strategyDefinitionId?: number;
-  limit?: number;
-}
-
-export const listStrategyBacktestRuns = (query?: ListStrategyBacktestRunsQuery) => {
-  const params: Record<string, string> = {};
-  if (query?.strategyDefinitionId) params.strategyDefinitionId = String(query.strategyDefinitionId);
-  if (query?.limit) params.limit = String(query.limit);
-  const search = new URLSearchParams(params).toString();
-  return requestJson<StrategyBacktestRun[]>(
-    getMistApiBase(),
-    `/v1/strategy-backtests${search ? `?${search}` : ""}`,
-    { method: "GET" }
-  );
-};
-
-export const fetchStrategyBacktestRuns = listStrategyBacktestRuns;
 export const fetchStrategyDefinitions = listStrategies;
 export const fetchStrategyVersions = listStrategyVersions;
-
-
-export const createStrategyBacktest = (payload: StrategyBacktestRequest) =>
-  requestJson<BacktestRunReceipt>(
-    getMistApiBase(),
-    "/v1/strategy-backtests",
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }
-  );
-
-
-export const fetchStrategyBacktestRun = (runId: number) =>
-  requestJson<StrategyBacktestRun>(
-    getMistApiBase(),
-    `/v1/strategy-backtests/${runId}`,
-    { method: "GET" }
-  );
-
-/**
- * 获取回测信号结果（完整分页结构，包含 items 与 nextCursor）。
- * 遵循质量规范《包装结构防反复拆包组装准则》，透传标准分页信封，杜绝丢弃游标元数据。
- */
-export const fetchStrategyBacktestSignals = async (
-  runId: number,
-  query?: { cursor?: string | null; limit?: number; layer?: string }
-): Promise<BacktestSignalPageVo> => {
-  const params: Record<string, string> = {};
-  if (query?.cursor) params.cursor = query.cursor;
-  if (query?.limit) params.limit = String(query.limit);
-  if (query?.layer) params.layer = query.layer;
-  const search = new URLSearchParams(params).toString();
-  const result = await requestJson<
-    BacktestSignalPageVo | StrategyBacktestSignalResult[]
-  >(
-    getMistApiBase(),
-    `/v1/strategy-backtests/${runId}/signals${search ? `?${search}` : ""}`,
-    {
-      method: "GET",
-    }
-  );
-  if (result && Array.isArray((result as BacktestSignalPageVo).items)) {
-    return result as BacktestSignalPageVo;
-  }
-  if (Array.isArray(result)) {
-    return { items: result, nextCursor: null };
-  }
-  return { items: [], nextCursor: null };
-};
-
-export const listStrategyBacktestTrades = (
-  runId: number,
-  query?: { limit?: number; offset?: number; securityCode?: string }
-) => {
-  const params: Record<string, string> = {};
-  if (query?.limit !== undefined) params.limit = String(query.limit);
-  if (query?.offset !== undefined) params.offset = String(query.offset);
-  if (query?.securityCode) params.securityCode = query.securityCode;
-  const search = new URLSearchParams(params).toString();
-  return requestJson<BacktestTradePageVo>(
-    getMistApiBase(),
-    `/v1/strategy-backtests/${runId}/trades${search ? `?${search}` : ""}`,
-    { method: "GET" }
-  );
-};
-
-export const fetchStrategyBacktestTrades = listStrategyBacktestTrades;
 
 export const fetchK = async (query: KLineQuery): Promise<IFetchK[]> => {
   const result = await requestJson<

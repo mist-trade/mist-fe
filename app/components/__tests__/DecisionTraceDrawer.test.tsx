@@ -1,12 +1,18 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { DecisionTraceDrawer } from "@/app/components/DecisionTraceDrawer";
-import type { StrategyBacktestSignalResult } from "@/app/api/client";
+import type { StrategySignal } from "@/app/api/client";
 
 describe("DecisionTraceDrawer", () => {
-  const mockSignal: StrategyBacktestSignalResult = {
+  const mockSignal: StrategySignal = {
     id: 101,
-    backtestRunId: 12,
-    securityCode: "000001",
+    strategyDefinitionId: 12,
+    strategyVersionId: 3,
+    securityId: 1,
+    security: { id: 1, code: "000001", name: "平安银行" },
+    period: 1440,
+    source: "tdx",
+    signalSource: "live",
+    signalKind: "entry",
     signalTime: "2026-08-26T14:45:00.000Z",
     decisionTrace: {
       summary: "缠论线段级一卖确认，趋势顶背驰转折",
@@ -48,7 +54,7 @@ describe("DecisionTraceDrawer", () => {
     const handleClose = jest.fn();
     render(<DecisionTraceDrawer signal={mockSignal} onClose={handleClose} />);
 
-    expect(screen.getByText("000001")).toBeInTheDocument();
+    expect(screen.getByText(/000001/)).toBeInTheDocument();
     expect(screen.getByText("缠论线段级一卖确认，趋势顶背驰转折")).toBeInTheDocument();
     expect(screen.getByText("3880.20")).toBeInTheDocument(); // ZG
     expect(screen.getByText("3820.00")).toBeInTheDocument(); // ZD
@@ -64,7 +70,7 @@ describe("DecisionTraceDrawer", () => {
   });
 
   it("renders EXTRACTOR and BRANCH execution trace nodes cleanly", () => {
-    const branchSignal: StrategyBacktestSignalResult = {
+    const branchSignal: StrategySignal = {
       ...mockSignal,
       id: 102,
       decisionTrace: {

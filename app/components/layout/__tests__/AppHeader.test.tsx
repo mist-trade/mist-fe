@@ -17,7 +17,7 @@ describe("AppHeader", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (usePathname as jest.Mock).mockReturnValue("/backtests");
+    (usePathname as jest.Mock).mockReturnValue("/fills");
     (useTheme as jest.Mock).mockReturnValue({
       resolvedTheme: "dark",
       setTheme: mockSetTheme,
@@ -30,14 +30,13 @@ describe("AppHeader", () => {
     expect(screen.getByText("QUANT")).toBeInTheDocument();
   });
 
-  it("renders all 7 core navigation links", () => {
+  it("renders all 6 core navigation links", () => {
     render(<AppHeader />);
     const links = [
       { name: /组合监控/i, href: "/dashboard" },
       { name: /K线看盘/i, href: "/k" },
       { name: /双级别缠论/i, href: "/chan" },
       { name: /策略工坊/i, href: "/strategies" },
-      { name: /回测复盘/i, href: "/backtests" },
       { name: /买卖点复盘/i, href: "/fills" },
       { name: /实时订阅/i, href: "/settings/realtime-subscriptions" },
     ];
@@ -50,12 +49,12 @@ describe("AppHeader", () => {
   });
 
   it("highlights the currently active route", () => {
-    (usePathname as jest.Mock).mockReturnValue("/backtests");
+    (usePathname as jest.Mock).mockReturnValue("/fills");
     render(<AppHeader />);
 
-    const backtestLink = screen.getByRole("link", { name: /回测复盘/i });
-    expect(backtestLink).toHaveClass("active");
-    expect(backtestLink).toHaveAttribute("aria-current", "page");
+    const fillsLink = screen.getByRole("link", { name: /买卖点复盘/i });
+    expect(fillsLink).toHaveClass("active");
+    expect(fillsLink).toHaveAttribute("aria-current", "page");
 
     const klineLink = screen.getByRole("link", { name: /K线看盘/i });
     expect(klineLink).not.toHaveClass("active");
