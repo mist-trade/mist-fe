@@ -1344,4 +1344,110 @@ export const fetchSimulationDump = (sessionId?: string) => {
   );
 };
 
+export interface FillReviewSecurityVo {
+  code: string;
+  name: string;
+  source: string;
+  isEtf: boolean;
+  pricePrecision: 2 | 3;
+}
+
+export interface FillReviewStrategyVo {
+  definitionId: number;
+  strategyId: string;
+  portfolioId: string;
+  isPortfolioAssembly: boolean;
+  name: string;
+  periods: number[];
+  sources: string[];
+  securities: FillReviewSecurityVo[];
+}
+
+export interface FillReviewBarVo {
+  time: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number | null;
+  amount: number | null;
+}
+
+export interface FillReviewAnchorsVo {
+  entryPrice: number;
+  defensePrice: number | null;
+  entryLowPrice: number | null;
+  atr0: number | null;
+  originPluginId: string;
+}
+
+export interface FillReviewPipelineVo {
+  signalTime?: string;
+  fillTime?: string;
+  alertSentAt?: string;
+}
+
+export interface FillReviewItemVo {
+  id: string;
+  tradingDay: string;
+  fillTime: string;
+  side: "BUY" | "SELL";
+  price: number;
+  shares: number;
+  reason: string;
+  strategyId: string;
+  portfolioId: string;
+  entryAnchors: FillReviewAnchorsVo | null;
+  pipeline?: FillReviewPipelineVo;
+}
+
+export interface FillReviewDecisionVo {
+  id?: string;
+  tradingDay: string;
+  time: string;
+  side?: "BUY" | "SELL";
+  status: "SKIP" | "PENDING" | "BLOCKED" | string;
+  reason?: string;
+  strategyId?: string;
+  price?: number;
+}
+
+export interface FillReviewPayloadVo {
+  schemaVersion?: number;
+  source?: "live" | "replay";
+  meta?: Record<string, unknown>;
+  securityCode: string;
+  securityName: string;
+  isEtf: boolean;
+  pricePrecision: 2 | 3;
+  period: "1d" | "5m";
+  bars: FillReviewBarVo[];
+  fills: FillReviewItemVo[];
+  decisions?: FillReviewDecisionVo[];
+}
+
+export interface FillReviewQuery {
+  strategyId?: string;
+  portfolioId?: string;
+  securityCode: string;
+  period: "1d" | "5m";
+  startDate?: string;
+  endDate?: string;
+}
+
+export const fetchFillReviewStrategies = () =>
+  requestJson<FillReviewStrategyVo[]>(
+    getMistApiBase(),
+    "/v1/strategy-fill-reviews/strategies",
+    { method: "GET" }
+  );
+
+export const fetchStrategyFillReview = (query: FillReviewQuery) =>
+  requestJson<FillReviewPayloadVo>(
+    getMistApiBase(),
+    buildQueryPath("/v1/strategy-fill-reviews", query),
+    { method: "GET" }
+  );
+
+
 

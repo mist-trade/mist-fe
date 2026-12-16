@@ -23,6 +23,14 @@ export interface OhlcHoverVo {
   isUp: boolean;
 }
 
+export interface ChartPriceLine {
+  price: number;
+  color: string;
+  title?: string;
+  lineStyle?: "solid" | "dashed" | "dotted";
+  lineWidth?: 1 | 2 | 3 | 4;
+}
+
 export interface TradingViewChartProps {
   k: IFetchK[];
   commands?: VisualCommandVo[];
@@ -31,6 +39,8 @@ export interface TradingViewChartProps {
   className?: string;
   onSignalClick?: (signal: unknown) => void;
   focusedSignalTime?: string | null;
+  pricePrecision?: 2 | 3;
+  priceLines?: ChartPriceLine[];
   /** 笔折线自定义颜色（默认 #FACC15） */
   biColor?: string;
   /** 笔折线线宽（默认 1） */

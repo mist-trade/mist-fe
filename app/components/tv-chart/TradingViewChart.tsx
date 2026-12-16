@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useMemo, useCallback } from "react"
 import {
   createChart,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type CandlestickData,
   type HistogramData,
@@ -13,6 +14,7 @@ import {
   type MouseEventParams,
   ColorType,
   CrosshairMode,
+  LineStyle,
 } from "lightweight-charts";
 import { useTheme } from "next-themes";
 import type { OhlcHoverVo, TradingViewChartProps } from "./types";
@@ -24,9 +26,9 @@ import {
   toUTCTimestamp,
 } from "@/app/lib/time";
 
-function formatPrice(v: number): string {
+function formatPrice(v: number, precision = 2): string {
   if (!Number.isFinite(v)) return "-";
-  return v.toFixed(2);
+  return v.toFixed(precision);
 }
 
 function formatVolOrAmount(v?: number): string {
@@ -194,6 +196,8 @@ export const TradingViewChart = React.memo(function TradingViewChart({
   subChartType = "volume",
   className = "",
   focusedSignalTime = null,
+  pricePrecision = 2,
+  priceLines = [],
   biColor,
   biWidth,
   showOhlcLegend = true,
@@ -208,6 +212,7 @@ export const TradingViewChart = React.memo(function TradingViewChart({
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const biSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const duanSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const priceLinesRef = useRef<IPriceLine[]>([]);
   const strokeSeriesRef = useRef<Map<string, ISeriesApi<"Line">>>(new Map());
   const lastFedCandleDataRef = useRef<CandlestickData[] | null>(null);
   const lastMarkersKeyRef = useRef<string>("");
@@ -360,6 +365,7 @@ export const TradingViewChart = React.memo(function TradingViewChart({
       duanSeriesRef.current = null;
       lastFedCandleDataRef.current = null;
       lastMarkersKeyRef.current = "";
+      priceLinesRef.current = [];
       strokeSeries.clear();
     };
   }, [isDark, height, subChartType]);
@@ -578,6 +584,44 @@ export const TradingViewChart = React.memo(function TradingViewChart({
     [findNearestSwing]
   );
 
+  // Sync priceFormat and horizontal priceLines (e.g. entry cost & defense stop-loss)
+  useEffect(() => {
+    const candleSeries = candleSeriesRef.current;
+    if (!candleSeries) return;
+
+    candleSeries.applyOptions({
+      priceFormat: {
+        type: "price",
+        precision: pricePrecision,
+        minMove: pricePrecision === 3 ? 0.001 : 0.01,
+      },
+    });
+
+    for (const oldLine of priceLinesRef.current) {
+      candleSeries.removePriceLine(oldLine);
+    }
+    priceLinesRef.current = [];
+
+    for (const line of priceLines) {
+      if (!Number.isFinite(line.price)) continue;
+      const styleMap = {
+        solid: LineStyle.Solid,
+        dashed: LineStyle.Dashed,
+        dotted: LineStyle.Dotted,
+      } as const;
+      priceLinesRef.current.push(
+        candleSeries.createPriceLine({
+          price: line.price,
+          color: line.color,
+          lineWidth: line.lineWidth ?? 1,
+          lineStyle: styleMap[line.lineStyle ?? "dashed"],
+          axisLabelVisible: true,
+          title: line.title ?? "",
+        })
+      );
+    }
+  }, [pricePrecision, priceLines, isDark, height, subChartType]);
+
   // 2. Feed K-line Data & Visual Commands
   useEffect(() => {
     const chart = chartRef.current;
@@ -637,13 +681,14 @@ export const TradingViewChart = React.memo(function TradingViewChart({
           zsBands.push(cmd);
         } else if (cmd.type === "text" && cmd.time) {
           const isSell = cmd.position === "above" || (cmd.text && cmd.text.includes("卖"));
+          const isDecision = cmd.layer === "decision_markers";
           markers.push({
             time: toUTCTimestamp(cmd.time),
             position: isSell ? "aboveBar" : "belowBar",
-            color: isSell ? "#22C55E" : "#EF4444",
-            shape: isSell ? "arrowDown" : "arrowUp",
+            color: cmd.color || (isSell ? "#22C55E" : "#EF4444"),
+            shape: isDecision ? "circle" : isSell ? "arrowDown" : "arrowUp",
             text: cmd.text || "",
-            size: 1.2,
+            size: isDecision ? 0.8 : 1.2,
           });
         }
       }
@@ -1101,7 +1146,7 @@ export const TradingViewChart = React.memo(function TradingViewChart({
     const validMarkers = markers
       .filter((m) => prepared.map.has(m.time as number))
       .sort((a, b) => (a.time as number) - (b.time as number));
-    const markersKey = validMarkers.map((m) => `${m.time}_${m.text}`).join(";");
+    const markersKey = validMarkers.map((m) => `${m.time}_${m.text}_${m.color}`).join(";");
     if (lastMarkersKeyRef.current !== markersKey) {
       lastMarkersKeyRef.current = markersKey;
       candleSeries.setMarkers(validMarkers);
@@ -1168,18 +1213,18 @@ export const TradingViewChart = React.memo(function TradingViewChart({
             |
           </span>
           <span className="tv-ohlc-item">
-            O <b className="tnum">{formatPrice(displayed.open)}</b>
+            O <b className="tnum">{formatPrice(displayed.open, pricePrecision)}</b>
           </span>
           <span className="tv-ohlc-item">
-            H <b className="tnum">{formatPrice(displayed.high)}</b>
+            H <b className="tnum">{formatPrice(displayed.high, pricePrecision)}</b>
           </span>
           <span className="tv-ohlc-item">
-            L <b className="tnum">{formatPrice(displayed.low)}</b>
+            L <b className="tnum">{formatPrice(displayed.low, pricePrecision)}</b>
           </span>
           <span className="tv-ohlc-item">
             C{" "}
             <b className="tnum" style={{ color: legendUpColor }}>
-              {formatPrice(displayed.close)}
+              {formatPrice(displayed.close, pricePrecision)}
             </b>
           </span>
           <span className="tv-ohlc-item">

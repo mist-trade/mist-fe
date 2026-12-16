@@ -30,7 +30,7 @@ describe("AppHeader", () => {
     expect(screen.getByText("QUANT")).toBeInTheDocument();
   });
 
-  it("renders all 6 core navigation links", () => {
+  it("renders all 7 core navigation links", () => {
     render(<AppHeader />);
     const links = [
       { name: /组合监控/i, href: "/dashboard" },
@@ -38,6 +38,7 @@ describe("AppHeader", () => {
       { name: /双级别缠论/i, href: "/chan" },
       { name: /策略工坊/i, href: "/strategies" },
       { name: /回测复盘/i, href: "/backtests" },
+      { name: /买卖点复盘/i, href: "/fills" },
       { name: /实时订阅/i, href: "/settings/realtime-subscriptions" },
     ];
 
